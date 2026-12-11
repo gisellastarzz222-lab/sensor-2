@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TunjukinBasa-AI | Asisten Komunikasi Medis BISINDO</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- MediaPipe Hands & Utilities CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <!-- Header Aplikasi -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo-badge" aria-hidden="true">🤟</div>
+      <div>
+        <h1>TunjukinBasa-AI</h1>
+        <p class="subtitle">Asisten Komunikasi Medis Inklusif (BISINDO Real-Time)</p>
+      </div>
+    </div>
+    <div class="status-panel">
+      <span id="ai-status-dot" class="status-dot offline"></span>
+      <span id="ai-status-text">Kamera Belum Aktif</span>
+    </div>
+  </header>
+
+  <!-- Konten Utama: Split-Screen 2 Kolom -->
+  <main class="main-container">
+    <!-- PANEL KIRI: Area Sensor & Kamera -->
+    <section class="panel sensor-panel" aria-label="Area Sensor Kamera Bahasa Isyarat">
+      <div class="panel-header">
+        <h2>1. Sensor Gestur BISINDO</h2>
+        <button id="btn-guide" class="btn btn-outline" type="button">📖 Panduan Gestur A–Z</button>
+      </div>
+
+      <div class="camera-wrapper">
+        <video id="input-video" playsinline></video>
+        <canvas id="output-canvas"></canvas>
+        <div id="camera-placeholder" class="camera-placeholder">
+          <p>Klik <strong>"Mulai Kamera"</strong> untuk mengaktifkan sensor deteksi tangan BISINDO.</p>
+        </div>
+      </div>
+
+      <!-- Indikator Deteksi Real-Time & Progress Lock -->
+      <div class="detection-box">
+        <div class="detected-char-display">
+          <span class="label">Terdeteksi:</span>
+          <span id="current-letter" class="letter-badge">-</span>
+        </div>
+        <div class="hold-progress-wrapper">
+          <div class="progress-info">
+            <span>Tahan gestur (1.5 dtk) untuk mengunci huruf</span>
+            <span id="hold-percent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="hold-bar" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontrol Kamera -->
+      <div class="camera-controls">
+        <button id="btn-toggle-cam" class="btn btn-primary" type="button">📷 Mulai Kamera</button>
+        <span id="hand-count-info" class="meta-info">Tangan terdeteksi: 0</span>
+      </div>
+
+      <!-- Area Pesan Error / Fallback -->
+      <div id="system-alert" class="alert-box hidden" role="alert"></div>
+    </section>
+
+    <!-- PANEL KANAN: Area Terjemahan & Komunikasi Medis -->
+    <section class="panel translation-panel" aria-label="Area Terjemahan dan Komunikasi Medis">
+      <div class="panel-header">
+        <h2>2. Terjemahan & Komunikasi Medis</h2>
+        <span class="accessibility-tag">Aksesibilitas Kontras Tinggi</span>
+      </div>
+
+      <!-- Kotak Output Teks dari Pasien -->
+      <div class="output-group">
+        <label for="translated-text">Pesan Pasien (Hasil Isyarat):</label>
+        <textarea
+          id="translated-text"
+          rows="4"
+          placeholder="Huruf dari gestur BISINDO akan otomatis dirangkai di sini, atau ketik manual..."
+        ></textarea>
+
+        <div class="text-actions">
+          <button id="btn-space" class="btn btn-secondary" type="button">␣ Spasi</button>
+          <button id="btn-backspace" class="btn btn-secondary" type="button">⌫ Hapus</button>
+          <button id="btn-clear" class="btn btn-danger-outline" type="button">🗑️ Bersihkan</button>
+          <button id="btn-speak" class="btn btn-success" type="button">🔊 Bacakan Suara (TTS)</button>
+        </div>
+      </div>
+
+      <!-- Frasa Cepat Medis -->
+      <div class="quick-phrases-group">
+        <h3>Frasa Cepat Medis (Klik untuk Terjemahkan & Suarakan):</h3>
+        <div class="phrase-grid">
+          <button class="phrase-btn" type="button" data-phrase="Saya butuh penerjemah bahasa isyarat.">
+            🧑‍⚕️ Saya butuh penerjemah
+          </button>
+          <button class="phrase-btn" type="button" data-phrase="Bagian tubuh ini terasa sakit.">
+            🤕 Bagian ini terasa sakit
+          </button>
+          <button class="phrase-btn" type="button" data-phrase="Saya memiliki alergi terhadap obat tertentu.">
+            💊 Saya punya alergi obat
+          </button>
+          <button class="phrase-btn" type="button" data-phrase="Tolong jelaskan prosedur ini secara tertulis.">
+            📝 Jelaskan secara tertulis
+          </button>
+          <button class="phrase-btn" type="button" data-phrase="Saya merasa pusing dan mual sejak tadi.">
+            🤢 Saya pusing dan mual
+          </button>
+          <button class="phrase-btn" type="button" data-phrase="Terima kasih atas bantuan Anda.">
+            🙏 Terima kasih
+          </button>
+        </div>
+      </div>
+
+      <!-- Fitur Balasan Tenaga Medis (Speech-to-Text) -->
+      <div class="medic-reply-group">
+        <div class="medic-header">
+          <h3>Balasan Tenaga Medis (Suara ke Teks):</h3>
+          <button id="btn-mic" class="btn btn-accent" type="button">🎙️ Mulai Bicara (Dokter/Perawat)</button>
+        </div>
+        <div id="medic-transcript" class="medic-screen" aria-live="polite">
+          Tekan tombol mikrofon di atas agar ucapan tenaga medis muncul dalam teks besar di sini untuk pasien...
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Panduan Gestur BISINDO A-Z -->
+  <div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Panduan Referensi Gestur BISINDO (A–Z)</h2>
+        <button id="btn-close-guide" class="btn btn-danger-outline" type="button">✕ Tutup</button>
+      </div>
+      <div id="guide-list" class="guide-grid"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
